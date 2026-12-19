@@ -18,6 +18,8 @@ const trustItems = [
   { icon: MapPin, title: "All 50 states", desc: "Licensed nationwide — NPN #8608479." },
 ];
 
+const WEBHOOK_URL = `https://josh.jam-bot.com/social-api/api/leads/webhook/netlify?tenant=josh&site=${SITE.domain}`;
+
 export default function QuotePage() {
   const [ownerFields, setOwnerFields] = useState<Record<string, string>>({});
   const [formData, setFormData] = useState({
@@ -37,8 +39,28 @@ export default function QuotePage() {
     if (formData["bot-field"]) return;
     setSubmitting(true);
     setError("");
+    let captured = false;
     try {
-      await fetch("/", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ "form-name": "quote", ...formData, ...ownerFields } as Record<string, string>).toString() });
+      const res = await fetch(WEBHOOK_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ form_name: "quote", source: SITE.domain, ...formData, ...ownerFields }) });
+      if (res.ok) {
+        const body = await res.json().catch(() => null);
+        // 2xx counts only if the leads API did not say stored:false
+        captured = !(body && body.stored === false);
+      }
+    } catch {}
+    if (!captured) {
+      // webhook failed or did not store the lead: Netlify Forms fallback
+      try {
+        const fres = await fetch("/", {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({ "form-name": "quote", ...formData, ...ownerFields } as Record<string, string>).toString(),
+        });
+        captured = fres.ok;
+      } catch {}
+    }
+    try {
+      if (!captured) throw new Error("lead not captured");
       setSubmitted(true);
     } catch {
       setError(COPY.quote.errorMessage);
