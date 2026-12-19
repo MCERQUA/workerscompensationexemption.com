@@ -51,7 +51,7 @@ export default function QuotePage() {
     if (!captured) {
       // webhook failed or did not store the lead: Netlify Forms fallback
       try {
-        const fres = await fetch("/", {
+        const fres = await fetch("/__forms.html", {
           method: "POST",
           headers: { "Content-Type": "application/x-www-form-urlencoded" },
           body: new URLSearchParams({ "form-name": "quote", ...formData, ...ownerFields } as Record<string, string>).toString(),
